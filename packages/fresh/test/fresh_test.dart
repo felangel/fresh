@@ -471,6 +471,36 @@ void main() {
       });
 
       test(
+          'clears in-flight future after synchronous exception, '
+          'allowing new refresh', () async {
+        final initialToken = MockToken();
+        final refreshedToken = MockToken();
+        when(() => tokenStorage.read()).thenAnswer((_) async => initialToken);
+        when(() => tokenStorage.write(any())).thenAnswer((_) async {});
+
+        final freshController = FreshController<OAuth2Token>(tokenStorage);
+        await freshController.token;
+
+        var shouldFail = true;
+        freshController.refreshTokenFn = (token) {
+          if (shouldFail) throw Exception('network error');
+          return Future.value(refreshedToken);
+        };
+
+        await expectLater(
+          () => freshController.refreshToken(tokenUsedForRequest: initialToken),
+          throwsA(isA<Exception>()),
+        );
+
+        shouldFail = false;
+        final result = await freshController.refreshToken(
+          tokenUsedForRequest: initialToken,
+        );
+
+        expect(result, refreshedToken);
+      });
+
+      test(
         'skips refresh when tokenUsedForRequest is null '
         'but token was already refreshed by another request',
         () async {
