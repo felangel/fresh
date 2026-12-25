@@ -256,7 +256,10 @@ mixin FreshMixin<T> {
   Future<T> _doRefresh() async {
     final session = _tokenSession;
     try {
-      final refreshedToken = await performTokenRefresh(_token);
+      // `Future.sync` also delays synchronous errors. Otherwise `finally` would
+      // run before `refreshToken` has stored the in-flight future.
+      final refreshedToken =
+          await Future.sync(() => performTokenRefresh(_token));
       if (session == _tokenSession) await _write(refreshedToken);
       return refreshedToken;
     } on RevokeTokenException {
